@@ -1,0 +1,65 @@
+name: Consumer — Generate & Publish Pact
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test-and-publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: consumer
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: maven
+
+      # Run consumer tests — this generates the pact file in target/pacts/
+      - name: Run consumer Pact tests
+        run: mvn test
+
+      # Publish the generated pact file to PactFlow, tagged with the
+      # current branch name and git SHA so the provider can target it.
+      - name: Publish pact to PactFlow
+        run: |
+          mvn pact:publish \
+            -Dpact.broker.url=${{ secrets.PACT_BROKER_BASE_URL }} \
+            -Dpact.broker.token=${{ secrets.PACT_BROKER_TOKEN }} \
+            -Dpact.consumer.version=${{ github.sha }} \
+            -Dpact.consumer.branch=${{ github.ref_name }}
+
+      # can-i-deploy checks whether this consumer version is compatible
+      # with the version of the provider currently deployed to production.
+      # If no verified pact exists yet, the --retry-* flags wait for the
+      # provider CI to finish its verification before failing the gate.
+      - name: can-i-deploy (production gate)
+        uses: pactflow/actions/can-i-deploy@v1
+        env:
+          PACT_BROKER_BASE_URL: ${{ secrets.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+        with:
+          pacticipant: payment-gateway-consumer
+          version: ${{ github.sha }}
+          to-environment: production
+          retry-while-unknown: 30
+          retry-interval: 10
+
+      # Record the deployment only when merging to main (i.e. actually deploying).
+      - name: Record deployment to production
+        if: github.ref == 'refs/heads/main'
+        uses: pactflow/actions/record-deployment@v1
+        env:
+          PACT_BROKER_BASE_URL: ${{ secrets.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+        with:
+          pacticipant: payment-gateway-consumer
+          version: ${{ github.sha }}
+          environment: production

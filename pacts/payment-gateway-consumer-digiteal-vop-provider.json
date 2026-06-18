@@ -1,0 +1,237 @@
+{
+  "consumer": {
+    "name": "payment-gateway-consumer"
+  },
+  "provider": {
+    "name": "digiteal-vop-provider"
+  },
+  "interactions": [
+    {
+      "description": "a VoP request for Alice Dupont with a matching IBAN",
+      "providerStates": [
+        {
+          "name": "the IBAN BE71096123456769 is registered to Alice Dupont"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/ibanAccountHolderVerification",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "iban": "BE71096123456769",
+          "name": "Alice Dupont"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "vopMatchResult": {
+            "result": "MATCH"
+          },
+          "bankAccountHolder": {
+            "name": "Alice Dupont"
+          },
+          "bank": {
+            "bic": "BNAGBEBB",
+            "name": "BNP Paribas Fortis"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.vopMatchResult.result": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "MATCH|CLOSE_MATCH|NO_MATCH|NO_AP|VOP_NOT_SUPPORTED|ERROR"
+                }
+              ]
+            },
+            "$.bankAccountHolder.name": {
+              "matchers": [{ "match": "type" }]
+            },
+            "$.bank.bic": {
+              "matchers": [{ "match": "type" }]
+            },
+            "$.bank.name": {
+              "matchers": [{ "match": "type" }]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a VoP request where the name is a close match",
+      "providerStates": [
+        {
+          "name": "the IBAN BE71096123456769 is registered to Alice Dupont but queried as Al Dupont"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/ibanAccountHolderVerification",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "iban": "BE71096123456769",
+          "name": "Al Dupont"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "vopMatchResult": {
+            "result": "CLOSE_MATCH"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.vopMatchResult.result": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "MATCH|CLOSE_MATCH|NO_MATCH|NO_AP|VOP_NOT_SUPPORTED|ERROR"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a VoP request where the name does not match",
+      "providerStates": [
+        {
+          "name": "the IBAN BE71096123456769 is registered to Alice Dupont"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/ibanAccountHolderVerification",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "iban": "BE71096123456769",
+          "name": "Bob Martin"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "vopMatchResult": {
+            "result": "NO_MATCH"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.vopMatchResult.result": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "MATCH|CLOSE_MATCH|NO_MATCH|NO_AP|VOP_NOT_SUPPORTED|ERROR"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a VoP request for an IBAN whose bank has no access point",
+      "providerStates": [
+        {
+          "name": "the bank hosting IBAN LU280019400644750000 has not joined the VoP scheme"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/ibanAccountHolderVerification",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "iban": "LU280019400644750000",
+          "name": "Charlie Müller"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "vopMatchResult": {
+            "result": "NO_AP"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.vopMatchResult.result": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "MATCH|CLOSE_MATCH|NO_MATCH|NO_AP|VOP_NOT_SUPPORTED|ERROR"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a VoP request with a malformed IBAN",
+      "providerStates": [
+        {
+          "name": "any state"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/ibanAccountHolderVerification",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "iban": "NOT-AN-IBAN",
+          "name": "Alice Dupont"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "errorCode": "INVALID_IBAN",
+          "message": "The provided IBAN is not valid"
+        },
+        "matchingRules": {
+          "body": {
+            "$.errorCode": { "matchers": [{ "match": "type" }] },
+            "$.message": { "matchers": [{ "match": "type" }] }
+          }
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    },
+    "pact-jvm": {
+      "version": "4.6.9"
+    }
+  }
+}
